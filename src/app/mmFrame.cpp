@@ -619,6 +619,10 @@ void mmFrame::OnAutoRepeatTransactionsTimer(wxTimerEvent& /*event*/)
     for (SchedData& sched_d : SchedModel::instance().find_data_a(
         TableClause::ORDERBY(SchedCol::s_primary_name)
     )) {
+        // Virtual schedules are forecast-only, even if their stored mode is automated.
+        if (sched_d.is_virtual())
+            continue;
+
         mmDate today = mmDate::today();
         if (sched_d.m_due_date.daysSince(today) > 0)
             continue;
@@ -3277,31 +3281,29 @@ void mmFrame::OnOrgTags(wxCommandEvent& /*event*/)
 }
 //----------------------------------------------------------------------------
 
-void mmFrame::OnNewTransaction(wxCommandEvent& event)
+void mmFrame::OnNewTransaction(wxCommandEvent& WXUNUSED(event))
 {
     if (!m_db)
         return;
 
     if (AccountModel::instance().find_all_name_a().empty())
         return;
+
+    int rc;
     TrxDialog dlg(this, JournalKey(), false, gotoAccountID_);
-
-    int i = dlg.ShowModal();
-    if (i == wxID_CANCEL)
-        return;
-
-    gotoAccountID_ = dlg.trx_account_id();
-    gotoTransID_ = JournalKey(-1, dlg.trx_id());
-    const AccountData * account_n = AccountModel::instance().get_idN_data_n(
-        gotoAccountID_
-    );
-    if (account_n) {
-        createCheckingPage(gotoAccountID_);
-        selectNavTreeItem(account_n->m_name);
-    }
-
-    if (i == wxID_NEW)
-        OnNewTransaction(event);
+    do {
+        dlg.reInit(false);
+        rc = dlg.ShowModal();
+        if (rc != wxID_CANCEL) {
+            gotoAccountID_ = dlg.trx_account_id();
+            gotoTransID_ = JournalKey(-1, dlg.trx_id());
+            const AccountData * account_n = AccountModel::instance().get_idN_data_n(gotoAccountID_);
+            if (account_n) {
+                createCheckingPage(gotoAccountID_);
+                selectNavTreeItem(account_n->m_name);
+            }
+        }
+    } while (rc == wxID_NEW);
 }
 //----------------------------------------------------------------------------
 
